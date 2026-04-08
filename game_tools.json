@@ -1,0 +1,38 @@
+{
+  "interrogate_suspect": {
+    "description": "Interrogate a suspect",
+    "parameters": {
+      "suspect_name": "string",
+      "question": "string"
+    }
+  },
+  "examine_evidence": {
+    "description": "Examine a piece of evidence",
+    "parameters": {
+      "evidence_name": "string"
+    }
+  },
+  "check_alibi": {
+    "description": "Verify a suspect's alibi",
+    "parameters": {
+      "suspect_name": "string",
+      "claimed_time": "string",
+      "claimed_location": "string"
+    }
+  },
+  "review_timeline": {
+    "description": "Review the case timeline",
+    "parameters": {}
+  },
+  "make_accusation": {
+    "description": "Accuse a suspect",
+    "parameters": {
+      "suspect_name": "string",
+      "reasoning": "string"
+    }
+  },
+  "request_hint": {
+    "description": "Get a hint",
+    "parameters": {}
+  }
+}

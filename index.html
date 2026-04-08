@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Detective — Case Files</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .typewriter { font-family: 'Courier New', monospace; }
+  .msg-user { background: #1e293b; color: #f1f5f9; }
+  .msg-ai { background: #f8fafc; color: #0f172a; border: 1px solid #e2e8f0; }
+  .msg-system { background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; }
+  .spinner { border: 3px solid #e2e8f0; border-top: 3px solid #0f172a; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  .fade-in { animation: fadeIn 0.3s ease-in; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+<div class="max-w-6xl mx-auto p-4">
+
+  <header class="mb-6 text-center">
+    <h1 class="text-4xl font-bold text-slate-900 typewriter">🔍 AI DETECTIVE</h1>
+    <p class="text-slate-600 mt-1">Powered by a fine-tuned Qwen2.5 model</p>
+  </header>
+
+  <div id="start-screen" class="bg-white rounded-xl shadow-sm p-8 text-center">
+    <h2 class="text-2xl font-semibold mb-4">Start a new investigation</h2>
+    <p class="text-slate-600 mb-6">Choose a case type, or let the system pick randomly</p>
+    <div class="flex gap-3 justify-center flex-wrap mb-6">
+      <button onclick="startGame('murder')" class="px-5 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">Murder</button>
+      <button onclick="startGame('art_theft')" class="px-5 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition">Art theft</button>
+      <button onclick="startGame('missing_person')" class="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Missing person</button>
+      <button onclick="startGame(null)" class="px-5 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition">Random case</button>
+    </div>
+    <p class="text-xs text-slate-500">Make sure the backend is running on http://localhost:8000</p>
+  </div>
+
+  <div id="game-screen" class="hidden">
+
+    <div id="case-briefing" class="bg-white rounded-xl shadow-sm p-6 mb-4">
+      <div class="flex justify-between items-start mb-3">
+        <div>
+          <span id="case-type-badge" class="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide"></span>
+          <h2 id="case-id" class="text-lg font-semibold text-slate-900 mt-2"></h2>
+        </div>
+        <button onclick="resetGame()" class="text-sm text-slate-500 hover:text-slate-900">New case</button>
+      </div>
+      <p id="case-summary" class="text-slate-700"></p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <div class="lg:col-span-2">
+
+        <div class="bg-white rounded-xl shadow-sm p-4 h-[500px] flex flex-col">
+          <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 pr-2"></div>
+          <div id="loading" class="hidden flex items-center gap-2 text-sm text-slate-500 mt-2">
+            <div class="spinner"></div>
+            <span>Detective is thinking...</span>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <input id="message-input" type="text" placeholder="What do you want to do? (e.g. 'interrogate James')"
+                   class="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
+                   onkeydown="if(event.key==='Enter') sendMessage()">
+            <button onclick="sendMessage()" class="px-5 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition">Send</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-4 mt-4">
+          <h3 class="text-sm font-semibold text-slate-700 mb-2">Quick actions</h3>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="quickAction('Show me the timeline.')" class="px-3 py-1.5 text-sm bg-slate-100 rounded-lg hover:bg-slate-200 transition">Timeline</button>
+            <button onclick="quickAction('I need a hint.')" class="px-3 py-1.5 text-sm bg-slate-100 rounded-lg hover:bg-slate-200 transition">Hint</button>
+            <button onclick="openAccuseDialog()" class="px-3 py-1.5 text-sm bg-red-100 text-red-800 rounded-lg hover:bg-red-200 transition font-semibold">Make accusation</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="space-y-4">
+
+        <div class="bg-white rounded-xl shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-slate-700 mb-3 uppercase tracking-wide">Suspects</h3>
+          <div id="suspects-list" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-slate-700 mb-3 uppercase tracking-wide">Evidence</h3>
+          <div id="evidence-list" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-xl p-4">
+          <h3 class="text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wide">Status</h3>
+          <div class="space-y-1 text-sm">
+            <div class="flex justify-between"><span class="text-slate-400">Turns:</span><span id="stat-turns">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Interrogated:</span><span id="stat-interrogated">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Evidence found:</span><span id="stat-evidence">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Hints used:</span><span id="stat-hints">0</span></div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div id="accuse-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-xl p-6 max-w-md w-full">
+    <h3 class="text-xl font-bold mb-2">Make your accusation</h3>
+    <p class="text-slate-600 mb-4">Who do you believe is guilty? This will end the case.</p>
+    <div id="accuse-options" class="space-y-2 mb-4"></div>
+    <button onclick="closeAccuseDialog()" class="w-full px-4 py-2 text-slate-600 hover:text-slate-900">Cancel</button>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let sessionId = null;
+let currentSuspects = [];
+
+async function startGame(caseType) {
+  try {
+    const res = await fetch(`${API}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(caseType ? { case_type: caseType } : {})
+    });
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    const data = await res.json();
+    sessionId = data.session_id;
+    currentSuspects = data.suspects;
+    showGameScreen(data);
+  } catch (err) {
+    alert(`Error starting game: ${err.message}\n\nIs the backend running on ${API}?`);
+  }
+}
+
+function showGameScreen(data) {
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('game-screen').classList.remove('hidden');
+
+  const typeColors = {
+    murder: 'bg-red-100 text-red-800',
+    art_theft: 'bg-amber-100 text-amber-800',
+    missing_person: 'bg-blue-100 text-blue-800',
+  };
+  const badge = document.getElementById('case-type-badge');
+  badge.textContent = data.case_type.replace('_', ' ');
+  badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ' + (typeColors[data.case_type] || 'bg-slate-100 text-slate-800');
+
+  document.getElementById('case-id').textContent = `Case ${data.case_id}`;
+  document.getElementById('case-summary').textContent = data.summary;
+
+  const suspectsList = document.getElementById('suspects-list');
+  suspectsList.innerHTML = data.suspects.map(s => `
+    <button onclick="quickAction('I want to interrogate ${s.name}.')" class="w-full text-left p-2 rounded-lg hover:bg-slate-100 transition border border-slate-200">
+      <div class="font-medium text-sm">${s.name}</div>
+      <div class="text-xs text-slate-500">${s.age}, ${s.occupation}</div>
+      <div class="text-xs text-slate-400 italic">${s.relationship}</div>
+    </button>
+  `).join('');
+
+  const evidenceList = document.getElementById('evidence-list');
+  evidenceList.innerHTML = data.evidence.map(e => `
+    <button onclick="quickAction('Examine the ${e.name}.')" class="w-full text-left p-2 rounded-lg hover:bg-slate-100 transition border border-slate-200">
+      <div class="font-medium text-sm">${e.name}</div>
+      <div class="text-xs text-slate-500">${e.category}</div>
+    </button>
+  `).join('');
+
+  document.getElementById('chat-messages').innerHTML = '';
+  addMessage('system', `📋 New case opened. ${data.summary}\n\nYou can interrogate suspects, examine evidence, check alibis, or review the timeline. Click the suspect/evidence cards on the right, or type commands below.`);
+}
+
+function addMessage(role, content, toolInfo = null) {
+  const container = document.getElementById('chat-messages');
+  const msg = document.createElement('div');
+  msg.className = 'fade-in';
+
+  const bubbleClass = role === 'user' ? 'msg-user' : role === 'system' ? 'msg-system' : 'msg-ai';
+  const label = role === 'user' ? 'You' : role === 'system' ? 'System' : 'Detective';
+
+  let toolHtml = '';
+  if (toolInfo) {
+    toolHtml = `<div class="mt-2 pt-2 border-t border-slate-200 text-xs text-slate-500">
+      <span class="font-mono">Tool: ${toolInfo}</span>
+    </div>`;
+  }
+
+  msg.innerHTML = `
+    <div class="${bubbleClass} rounded-lg p-3 max-w-[85%] ${role === 'user' ? 'ml-auto' : ''}">
+      <div class="text-xs opacity-60 mb-1">${label}</div>
+      <div class="text-sm whitespace-pre-wrap">${escapeHtml(content)}</div>
+      ${toolHtml}
+    </div>
+  `;
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('message-input');
+  const message = input.value.trim();
+  if (!message || !sessionId) return;
+
+  input.value = '';
+  addMessage('user', message);
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('loading').classList.add('flex');
+
+  try {
+    const res = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, message })
+    });
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    const data = await res.json();
+
+    addMessage('ai', data.reply, data.tool_called);
+    updateStats(data.game_state);
+
+    if (data.game_state.game_over) {
+      const result = data.game_state.solved ? '🎉 CASE SOLVED!' : '❌ CASE FAILED';
+      addMessage('system', `${result} This investigation is complete. Click "New case" to start another.`);
+    }
+  } catch (err) {
+    addMessage('system', `Error: ${err.message}`);
+  } finally {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('loading').classList.remove('flex');
+  }
+}
+
+function quickAction(text) {
+  document.getElementById('message-input').value = text;
+  sendMessage();
+}
+
+function updateStats(state) {
+  document.getElementById('stat-turns').textContent = state.turn_count;
+  document.getElementById('stat-interrogated').textContent = state.interrogated_suspects.length;
+  document.getElementById('stat-evidence').textContent = state.discovered_evidence.length;
+  document.getElementById('stat-hints').textContent = state.hints_used;
+}
+
+function openAccuseDialog() {
+  const container = document.getElementById('accuse-options');
+  container.innerHTML = currentSuspects.map(s => `
+    <button onclick="accuse('${s.name.replace(/'/g, "\\'")}')" class="w-full text-left p-3 rounded-lg border border-slate-200 hover:bg-red-50 hover:border-red-300 transition">
+      <div class="font-medium">${s.name}</div>
+      <div class="text-xs text-slate-500">${s.occupation}</div>
+    </button>
+  `).join('');
+  document.getElementById('accuse-modal').classList.remove('hidden');
+}
+
+function closeAccuseDialog() {
+  document.getElementById('accuse-modal').classList.add('hidden');
+}
+
+function accuse(name) {
+  closeAccuseDialog();
+  quickAction(`I accuse ${name}.`);
+}
+
+function resetGame() {
+  sessionId = null;
+  currentSuspects = [];
+  document.getElementById('game-screen').classList.add('hidden');
+  document.getElementById('start-screen').classList.remove('hidden');
+}
+</script>
+
+</body>
+</html>

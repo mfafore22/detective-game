@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Model files - too big for git, host on Hugging Face Hub instead
+detective-model-qwen/
+detective-model/
+*.safetensors
+*.bin
+*.gguf
+
+# Dataset files (optional - keep these if you want to share)
+# train.jsonl
+# validation.jsonl
+# detective_train_full.jsonl
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.local
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Build artifacts
+dist/
+build/
+*.egg
