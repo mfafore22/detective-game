@@ -1,4 +1,4 @@
-# AI Detective Game
+#🔍 AI Detective Game
 
 An end-to-end AI application that lets players solve procedurally generated crime mysteries by interrogating suspects, examining evidence, and cross-referencing alibis. Powered by a fine-tuned Qwen2.5-0.5B model that runs entirely on CPU.
 
