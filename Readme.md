@@ -102,7 +102,8 @@ The first run downloads the Qwen base model (~1GB) from Hugging Face. Subsequent
 1. Make sure the backend is running on `http://localhost:8000`
 2. Open `index.html` in your browser (double-click, or use VS Code Live Server)
 3. Click "Random case" or pick a specific case type
-4. Click suspect cards to interrogate, evidence cards to examine, or type commands directly
+4. Click suspect cards to interrogate, "Check alibi" to verify an alibi, evidence cards to examine, or type commands directly
+5. Evidence tells you whether it matters, not who it points to: follow it up with alibis and what witnesses saw
 
 ## API endpoints
 
@@ -110,6 +111,7 @@ The first run downloads the Qwen base model (~1GB) from Hugging Face. Subsequent
 |----------|--------|-------------|
 | `/start` | POST | Start a new case (optionally filter by type) |
 | `/chat` | POST | Send a player message to the active session |
+| `/action` | POST | A button click (interrogate, examine, alibi, timeline, hint, accuse): runs the tool directly, then the model replies |
 | `/state/{session_id}` | GET | Get current game state |
 | `/end/{session_id}` | DELETE | End a session |
 | `/docs` | GET | Interactive Swagger API docs |

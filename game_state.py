@@ -7,7 +7,9 @@ class GameSession:
     def __init__(self, session_id: str, case: dict):
         self.session_id = session_id
         self.case = case
-        self.history = []
+        # One entry per turn: the list of messages that turn added
+        # (player message, optional tool call + tool response, reply).
+        self.history: list[list[dict]] = []
         self.discovered_evidence = set()
         self.interrogated_suspects = set()
         self.alibis_checked = set()
@@ -26,6 +28,7 @@ class GameSession:
             "solved": self.solved,
             "discovered_evidence": list(self.discovered_evidence),
             "interrogated_suspects": list(self.interrogated_suspects),
+            "alibis_checked": sorted(self.alibis_checked),
             "hints_used": self.hints_used,
         }
 

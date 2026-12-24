@@ -19,6 +19,9 @@ def load_model():
         trust_remote_code=True,
     )
     model = PeftModel.from_pretrained(base, ADAPTER_PATH)
+    # Fold the LoRA weights into the base model. Same outputs, but each layer no
+    # longer computes the adapter separately, which is noticeably faster on CPU.
+    model = model.merge_and_unload()
     model = model.to(device)
     model.eval()
 
