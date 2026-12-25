@@ -35,6 +35,11 @@ def find_suspect(case: dict, name: str) -> tuple[dict | None, str | None]:
         or s["name"].lower() in query                     # "mr felix okafor"
         or (len(query) >= 4 and query in s["name"].lower())
     ]
+    if not matches:
+        # The model sometimes invents a first name ("James Chen" for Chen).
+        # Accept it when exactly one suspect shares a name word with the query.
+        words = set(query.split())
+        matches = [s for s in suspects if words & set(s["name"].lower().split())]
     if len(matches) == 1:
         return matches[0], None
     if matches:
@@ -44,7 +49,8 @@ def find_suspect(case: dict, name: str) -> tuple[dict | None, str | None]:
 
 
 def find_evidence(case: dict, name: str) -> dict | None:
-    query = (name or "").lower().strip()
+    # "vehicle_tracking" or "vehicle-tracking" -> "vehicle tracking"
+    query = " ".join(re.sub(r"[_\-]+", " ", name or "").lower().split())
     if not query:
         return None
     return next(
@@ -230,9 +236,35 @@ TOOL_REGISTRY = {
 }
 
 
+# Names the model uses for real tools (seen in the evals). Only clear synonyms:
+# a guess like "start investigation" -> timeline would act on a misreading.
+TOOL_ALIASES = {
+    "interrogate": "interrogate_suspect",
+    "question_suspect": "interrogate_suspect",
+    "examine": "examine_evidence",
+    "inspect_evidence": "examine_evidence",
+    "alibi": "check_alibi",
+    "verify_alibi": "check_alibi",
+    "timeline": "review_timeline",
+    "get_timeline": "review_timeline",
+    "hint": "request_hint",
+    "get_hint": "request_hint",
+    "request_clue": "request_hint",
+    "request_clues": "request_hint",
+    "accuse": "make_accusation",
+    "accuse_suspect": "make_accusation",
+}
+
+
+def canonical_tool_name(name: str) -> str:
+    """'Interrogate', 'request clues' -> the registered tool name."""
+    key = re.sub(r"[\s\-]+", "_", name.strip().lower())
+    return key if key in TOOL_REGISTRY else TOOL_ALIASES.get(key, name)
+
+
 def execute_tool(session: GameSession, tool_name: str, arguments: dict) -> dict:
     """Dispatch a tool call to the right handler."""
-    handler = TOOL_REGISTRY.get(tool_name)
+    handler = TOOL_REGISTRY.get(canonical_tool_name(tool_name))
     if not handler:
         return {"error": f"Unknown tool: {tool_name}"}
     if not isinstance(arguments, dict):

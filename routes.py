@@ -73,9 +73,9 @@ def _respond(session: GameSession, turn: list, reply: str, tool_called=None,
 
 
 def _run_tool_turn(session: GameSession, user_message: str, tool_name: str,
-                   arguments: dict, tool_call_text: str | None = None) -> ChatResponse:
+                   arguments: dict) -> ChatResponse:
     """Execute a tool, then let the model reply using its result."""
-    tool_call_text = tool_call_text or format_tool_call(tool_name, arguments)
+    tool_call_text = format_tool_call(tool_name, arguments)
     tool_result = execute_tool(session, tool_name, arguments)
     tool_result.pop("is_guilty", None)  # never send internal fields anywhere
 
@@ -162,10 +162,9 @@ def chat(request: ChatRequest):
             pending_accusation=suspect["name"],
         )
 
-    # Keep the exact text the model wrote: the follow-up sees its own call.
-    raw_call = raw_response[:raw_response.index("</tool_call>") + len("</tool_call>")]
-    return _run_tool_turn(session, request.message, tool_call["name"],
-                          tool_call["arguments"], tool_call_text=raw_call)
+    # The follow-up sees the cleaned-up call (canonical name, repaired JSON),
+    # so the history it learns from stays well formed.
+    return _run_tool_turn(session, request.message, tool_call["name"], tool_call["arguments"])
 
 
 # Button clicks map straight to a tool: no model pass needed to pick it.

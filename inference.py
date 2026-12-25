@@ -1,7 +1,6 @@
 """Model inference and tool call parsing."""
 
 import json
-import re
 import threading
 
 import torch
@@ -9,9 +8,9 @@ from transformers import StoppingCriteria, StoppingCriteriaList
 
 from config import MAX_NEW_TOKENS, TEMPERATURE, TOP_P, MAX_HISTORY_TURNS
 from game_state import GameSession
+from tools import canonical_tool_name
 
 
-TOOL_CALL_PATTERN = re.compile(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', re.DOTALL)
 TOOL_CALL_END = "</tool_call>"
 
 # One model, many requests: FastAPI runs sync endpoints in a thread pool, so
@@ -37,16 +36,41 @@ class StopOnText(StoppingCriteria):
         return torch.tensor(done, dtype=torch.bool, device=input_ids.device)
 
 
+def _load_json(body: str) -> dict | None:
+    """json.loads, repairing the model's most common slip: a missing '}'."""
+    for attempt in (body, body + "}" * (body.count("{") - body.count("}"))):
+        try:
+            parsed = json.loads(attempt)
+            return parsed if isinstance(parsed, dict) else None
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
 def parse_tool_call(text: str) -> dict | None:
-    """Extract and parse a tool call from model output."""
-    match = TOOL_CALL_PATTERN.search(text)
-    if not match:
+    """Extract and parse a tool call from model output.
+
+    Tolerant on purpose: the evals showed most bad calls were near misses
+    (a missing brace, `interrogate` for `interrogate_suspect`), which the game
+    can understand instead of failing.
+    """
+    start = text.find("<tool_call>")
+    if start == -1:
         return None
-    try:
-        parsed = json.loads(match.group(1))
-        return {"name": parsed.get("name"), "arguments": parsed.get("arguments") or {}}
-    except json.JSONDecodeError:
+    body = text[start + len("<tool_call>"):]
+    end = body.find(TOOL_CALL_END)
+    body = body[:end] if end != -1 else body
+    brace = body.find("{")
+    if brace == -1:
         return None
+    parsed = _load_json(body[brace:].strip())
+    if not parsed or not parsed.get("name"):
+        return None
+    arguments = parsed.get("arguments")
+    return {
+        "name": canonical_tool_name(str(parsed["name"])),
+        "arguments": arguments if isinstance(arguments, dict) else {},
+    }
 
 
 def format_tool_call(name: str, arguments: dict) -> str:
